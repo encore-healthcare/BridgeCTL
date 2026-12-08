@@ -1,3 +1,4 @@
+# Modified by Encore Healthcare, 2026
 import os
 from pathlib import Path
 
@@ -39,12 +40,15 @@ class BridgeContainerBuilder:
     @classmethod
     def set_runas_user(cls, req, dockerfile_elements: dict):
         if req.bridge.user_as_tableau:
+            # pre-create the Logs dir so the bind mount doesn't leave root-owned parent dirs
+            logs_path = BridgeContainerLogsPath.get_logs_path(req.bridge.bridge_rpm_source, True)
             dockerfile_elements[
                 "#<USER_CREATE>"
             ] = f"""RUN groupadd --system --gid 1053 tableau && \\
     adduser --system --create-home --gid 1053 --uid 1053 --shell /bin/bash --home /home/tableau tableau
 ENV HOME=/home/tableau
-RUN chown -R tableau:tableau /bridge_setup"""
+RUN chown -R tableau:tableau /bridge_setup && \\
+    mkdir -p {logs_path} && chown -R tableau:tableau /home/tableau/Documents"""
             dockerfile_elements["#<USER_NAME>"] = "tableau"
         else:
             dockerfile_elements["#<USER_CREATE>"] = ""
@@ -80,6 +84,8 @@ RUN chown -R tableau:tableau /bridge_setup"""
             self.logger.info(f"using local rpm file: {rpm_file}")
         if not self.req.bridge.use_minerva():
             sub_run = {"tableau_bridge/bin/run-bridge.sh": "tableau_bridge/bin/TabBridgeClientWorker"}
+            if req.bridge.user_as_tableau and req.bridge.bridge_rpm_source == BridgeRpmSource.tableau_com:
+                self.logger.warning("user_as_tableau is set, so TabBridgeClientWorker is started directly, without tabminerva. As root, Bridge 2024.3+ starts through run-bridge.sh instead.")
         else:
             sub_run = None
         download_util.write_template(
@@ -150,6 +156,8 @@ RUN chown tableau:tableau {self.bridge_repo_path(req)}/Configuration/TabBridgeCl
                 req.bridge.bridge_rpm_source, req.bridge.user_as_tableau
             ),
         }
+        if req.bridge.user_as_tableau:
+            labels[ContainerLabels.tableau_bridge_logs_dir_ready] = "true"  # set_runas_user pre-creates it
         is_release = req.bridge.bridge_rpm_source == BridgeRpmSource.tableau_com
         self.logger.info("STEP - Build Docker image")
         docker_nocache = True

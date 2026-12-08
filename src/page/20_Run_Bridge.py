@@ -1,3 +1,4 @@
+# Modified by Encore Healthcare, 2026
 import streamlit as st
 
 import streamlit as st
@@ -71,7 +72,7 @@ set -o errexit; set -o nounset; set -o xtrace
 
 #STEP - Run bridge agents, one per PAT token
 function run_container() {{
-  docker run -d --restart=on-failure:1 \\
+  docker run -d --restart=unless-stopped --init \\
     --name "bridge_{bst.site.sitename}_${{TOKEN_NAME}}" \\
     -e AGENT_NAME="bridge_${{TOKEN_NAME}}" \\
     -e TC_SERVER_URL="{bst.site.pod_url}" \\

@@ -1,3 +1,4 @@
+# Modified by Encore Healthcare, 2026
 from pathlib import Path
 
 
@@ -11,8 +12,8 @@ BRIDGE_CONTAINER_PREFIX = 'bridge_'
 DEFAULT_BASE_IMAGE = "registry.access.redhat.com/ubi9/ubi:latest" #futuredev: move to ContainerRepoURIs
 
 class ContainerRepoURI:
-    redhat_ubi9_DEFAULT = "registry.access.redhat.com/ubi8/ubi:latest"
-    redhat_ubi8_DEFAULT = "registry.access.redhat.com/ubi9/ubi:latest"
+    redhat_ubi9_DEFAULT = "registry.access.redhat.com/ubi9/ubi:latest"
+    redhat_ubi8_DEFAULT = "registry.access.redhat.com/ubi8/ubi:latest"
     # amazonlinux2023 = "public.ecr.aws/amazonlinux/amazonlinux:2023"
     #ubuntu22 = "docker.io/library/ubuntu:22.04"
 

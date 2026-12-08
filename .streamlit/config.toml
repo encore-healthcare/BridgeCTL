@@ -1,7 +1,8 @@
+# Modified by Encore Healthcare, 2026
 [server]
 address = "localhost"
 port = 8505
-runOnSave = true
+runOnSave = false
 [browser]
 gatherUsageStats = false
 [client]

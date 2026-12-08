@@ -1,3 +1,4 @@
-app_version: 2.5.11
-target_github_repo: Tab-SE/BridgeCTL
+# Modified by Encore Healthcare, 2026
+app_version: 2.5.12+encore.1
+target_github_repo: encore-healthcare/BridgeCTL
 deployment_environment: beta

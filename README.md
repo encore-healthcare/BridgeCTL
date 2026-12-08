@@ -13,6 +13,19 @@ log viewer for bridge container logs in docker, kubernetes. It will also monitor
 running bridge agents and can send you an alert if one of your agents becomes disconnected. 
 BridgeCTL can be installed on Linux, Windows or Mac.
 
+### Fork changes
+
+This is Encore Healthcare's fork of [Tab-SE/BridgeCTL](https://github.com/Tab-SE/BridgeCTL) 2.5.12, modified by Encore Healthcare, 2026.
+Changed files carry a "Modified by Encore Healthcare" header. Changes:
+- Self-update points at this fork (`2.5.12+encore.1`); deploy it as a git checkout.
+- Bridge RPM list starts at 2026.1 (20261.26.0605.2203). On the command line an unknown or unavailable version fails the build instead of being reset; the Build page keeps an unlisted version selected.
+- Root images of Bridge 2024.3 and later start through `run-bridge.sh`, which runs `tabminerva` and `TabBridgeClientWorker`. In 2026.1, `tabminerva`'s config hard-codes `/root`, so run those images as root. With `user_as_tableau` the image starts `TabBridgeClientWorker` directly, without `tabminerva`.
+- The entrypoint `exec`s Bridge. With `--init`, `docker stop` returns at once instead of after its 10 s timeout; without it, the 10 s timeout still applies. Bridge's processes are killed either way, not shut down cleanly.
+- rhel9 images install the el9 build of `mysql-connector-odbc` 8.0.33.
+- Containers started by BridgeCTL run with `--restart unless-stopped` and `--init`, take an optional `mem_limit` from `bridge_settings.yml`, and bind-mount the Bridge Logs folder (the path in the image's `tableau_bridge_logs_path` label) to `log/bridge/<container name>` on the host. `tableau`-user images built before this fork don't get the mount; rebuild them to get it. The generated `docker run` scripts add `--restart unless-stopped --init` only. `unless-stopped` retries a failing container forever, so watch its `RestartCount`.
+- Container disk usage counts the container's own filesystem only (`du -x`), not mounts.
+- `runOnSave = false`, the systemd unit generator uses `sudo tee`, the ubi8/ubi9 labels are fixed, and `scripts/check.sh` runs local checks.
+
 ### Setup
 
 BridgeCTL is easy to install. Just download and run the bridgectl_setup.py script using the following two commands:

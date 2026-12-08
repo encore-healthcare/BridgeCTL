@@ -1,3 +1,4 @@
+# Modified by Encore Healthcare, 2026
 import fileinput
 import os
 import pathlib
@@ -124,7 +125,7 @@ def create_systemd_service():
     start_streamlit_cmd = f'"{sys.executable}" -m {script_name}'
     current_username = os.getlogin()
     script = [
-        f'sudo cat <<EOF > /etc/systemd/system/bridgectl.service',
+        f"sudo tee /etc/systemd/system/bridgectl.service > /dev/null <<'EOF'",
         '[Unit]',
         'Description=BridgeCTL Service',
         'After=network-online.target',

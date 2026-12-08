@@ -1,10 +1,11 @@
+# Modified by Encore Healthcare, 2026
 from src import models
 from src.bridge_container_builder import BridgeContainerBuilder
 from src.cli.bridge_status_logic import BridgeStatusLogic, get_or_fetch_site_id
 from src.docker_client import DockerClient, ContainerLabels
 from src.ecr_registry_private import EcrRegistryPrivate
 from src.enums import ImageRegistryType, RunContainerAsUser, VALID_DOCKER_NETWORK_MODES, \
-    DEFAULT_DOCKER_NETWORK_MODE, PropNames, DEFAULT_POOL, BridgeContainerName
+    DEFAULT_DOCKER_NETWORK_MODE, PropNames, DEFAULT_POOL, BridgeContainerName, LOG_DIR
 from src.lib.tc_api_client import TableauCloudLogin, TCApiClient
 from src.models import LoggerInterface, AppSettings
 from src.token_loader import TokenLoader
@@ -35,6 +36,7 @@ class BridgeContainerRunner:
             if not local_image_id:
                 self.logger.info(f"unable to pull image from ecr.")
                 return
+            img = self.docker_client.get_image_details(local_image_id)
         else:
             img = self.docker_client.get_image_details(app.selected_image_tag)
             if not img:
@@ -90,10 +92,9 @@ class BridgeContainerRunner:
         if dns_mappings:
             str_dns = "  ".join([f"{k}:{v}" for k, v in dns_mappings.items()])
             self.logger.info(f"DNS mappings: {str_dns}")
-        volumes = None
+        volumes = {}
         if req.bridge.unc_path_mappings:
             str_unc_display = str_unc = ""
-            volumes = {}
             for unc_path, paths in req.bridge.unc_path_mappings.items():
                 cont_mnt = paths[PropNames.container_mount_path]
                 host_mnt = paths[PropNames.host_mount_path]
@@ -102,9 +103,30 @@ class BridgeContainerRunner:
                 volumes[host_mnt] = {"bind": cont_mnt, "mode": "ro"}
             self.logger.info(f"UNC path mappings:\n{str_unc_display}")
             env_vars["UNC_PATH_MAPPINGS"] = str_unc
+        # the image label records where Bridge in that image writes its logs
+        img_labels = (img.labels or {}) if img else {}
+        logs_container_path = img_labels.get(ContainerLabels.tableau_bridge_logs_path)
+        as_root = bool(logs_container_path) and logs_container_path.startswith("/root/")
+        if not logs_container_path:
+            self.logger.warning(f"image has no {ContainerLabels.tableau_bridge_logs_path} label, so Bridge logs stay inside the container")
+        elif not as_root and img_labels.get(ContainerLabels.tableau_bridge_logs_dir_ready) != "true":
+            # Docker would create the missing parent dirs as root, which the tableau user can't write to
+            self.logger.warning("image predates the pre-created Logs folder, so Bridge logs stay inside the container. Rebuild the image to mount them.")
+        else:
+            logs_host_path = LOG_DIR / "bridge" / bridge_container_name
+            logs_host_path.mkdir(parents=True, exist_ok=True)
+            if not as_root:
+                try:
+                    logs_host_path.chmod(0o777)  # the container user (tableau, uid 1053) differs from the host user
+                except PermissionError:
+                    self.logger.warning(f"unable to chmod {logs_host_path}; if Bridge can't write its logs, run: sudo chmod 777 {logs_host_path}")
+            volumes[str(logs_host_path)] = {"bind": logs_container_path, "mode": "rw"}
+            self.logger.info(f"Bridge logs: host {logs_host_path} mounted in container as {logs_container_path}")
+        if req.bridge.mem_limit:
+            self.logger.info(f"memory limit: {req.bridge.mem_limit}")
         network_mode = self.get_network_mode(req.bridge.docker_network_mode)
         env_vars["TOKEN_VALUE"] = pat_token_secret
-        self.docker_client.run_bridge_container(local_image_id, bridge_container_name, labels, env_vars, volumes, dns_mappings, network_mode)
+        self.docker_client.run_bridge_container(local_image_id, bridge_container_name, labels, env_vars, volumes, dns_mappings, network_mode, req.bridge.mem_limit)
         return True
 
     @staticmethod

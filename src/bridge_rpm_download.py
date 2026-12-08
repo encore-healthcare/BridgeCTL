@@ -1,3 +1,4 @@
+# Modified by Encore Healthcare, 2026
 import os
 
 from src import models, bridge_settings_file_util
@@ -65,10 +66,12 @@ class BridgeRpmDownload:
                     req.bridge.bridge_rpm_version_devbuilds = ver
                     bridge_settings_file_util.save_settings(req)
         elif self.bridge_rpm_source == models.BridgeRpmSource.tableau_com:
-            if req.bridge.bridge_rpm_version_tableau_com not in BridgeRpmTableauCom.LATEST_RPM_VERSIONS:
-                req.bridge.bridge_rpm_version_tableau_com = BridgeRpmTableauCom.LATEST_RPM_VERSIONS[0]
-                self.logger.info(f"updating bridge rpm to latest valid version: {req.bridge.bridge_rpm_version_tableau_com}")
-                bridge_settings_file_util.save_settings(req)
+            rpm_version = req.bridge.bridge_rpm_version_tableau_com
+            if not self.is_rpm_filename_already_downloaded(rpm_version):
+                error = BridgeRpmTableauCom.check_rpm_version(rpm_version)
+                if error:
+                    self.logger.error(error)
+                    return None
             rpm_file = BridgeRpmTableauCom.determine_and_download_latest_rpm_from_tableau_com(self.logger, req, self.buildimg_path)
         else:
             raise Exception(f"bridge_rpm_source {self.bridge_rpm_source} not supported. valid values: {StringUtils.get_values_from_class(models.BridgeRpmSource)}'")

@@ -1,3 +1,4 @@
+# Modified by Encore Healthcare, 2026
 # Driver Caddy driver install definition file
 ---
 ##### pre and post scripts ####
@@ -22,7 +23,20 @@
   website: https://jdbc.postgresql.org/download
 
 - driver: mysql
-  os: rhel8,rhel9,amazonlinux2023
+  os: rhel9
+  type: install
+  download_url: https://dev.mysql.com/get/mysql80-community-release-el9-5.noarch.rpm
+  website: https://dev.mysql.com
+  install: |
+    yum -y localinstall /tmp/driver_caddy/$download_name
+    yum -y install mysql-connector-odbc-8.0.33-1.el9
+  test: |
+    grep -n -F '[MySQL ODBC 8.0 ANSI Driver]' /etc/odbcinst.ini
+    grep -n -F '[MySQL ODBC 8.0 Unicode Driver]' /etc/odbcinst.ini
+    [ -f /usr/lib64/libmyodbc8a.so ]
+
+- driver: mysql
+  os: rhel8,amazonlinux2023
   type: install
   download_url: https://dev.mysql.com/get/mysql80-community-release-el8-9.noarch.rpm
   website: https://dev.mysql.com

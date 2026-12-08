@@ -1,3 +1,4 @@
+# Modified by Encore Healthcare, 2026
 import os
 from time import sleep
 
@@ -273,8 +274,12 @@ def edit_build_parameters_dialog(req: BridgeRequest):
 
         use_minerva_rpm = col1.checkbox("Use Minerva RPM", value=req.bridge.use_minerva_rpm)
     else:
-        idx = 0 if req.bridge.bridge_rpm_version_tableau_com not in BridgeRpmTableauCom.LATEST_RPM_VERSIONS else BridgeRpmTableauCom.LATEST_RPM_VERSIONS.index(req.bridge.bridge_rpm_version_tableau_com)
-        rpm_version_tableau = col1.selectbox("Bridge RPM from [tableau.com](https://www.tableau.com/support/releases/bridge)", BridgeRpmTableauCom.LATEST_RPM_VERSIONS, index=idx)
+        rpm_versions = list(BridgeRpmTableauCom.LATEST_RPM_VERSIONS)
+        current_version = req.bridge.bridge_rpm_version_tableau_com
+        if current_version and current_version not in rpm_versions:
+            rpm_versions.append(current_version)  # keep an unlisted version selected so Save doesn't rewrite it
+        idx = rpm_versions.index(current_version) if current_version in rpm_versions else 0
+        rpm_version_tableau = col1.selectbox("Bridge RPM from [tableau.com](https://www.tableau.com/support/releases/bridge)", rpm_versions, index=idx)
     idx_l = 0 if req.bridge.locale not in locale_list else locale_list.index(req.bridge.locale)
     locale = col1.selectbox("Locale", locale_list, idx_l, help="Language pack to use for the container image. A few drivers require this setting. If you are not sure, leave it blank.")
     user_as_tableau = col1.checkbox("container runas user: tableau", value=req.bridge.user_as_tableau, help="when unchecked, the container startup user is set to `root`, otherwise the container user is set to a lower privileged user named `tableau` (more secure)")

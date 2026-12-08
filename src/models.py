@@ -1,3 +1,4 @@
+# Modified by Encore Healthcare, 2026
 import dataclasses
 import inspect
 import os
@@ -140,11 +141,15 @@ class BridgeContainerSettings(BaseClass):
     db_driver_eula_accepted: bool = False #FutureDev: move to AppSettings
     only_db_drivers: bool = False # only generate Dockerfile with drivers, no bridge rpm. image name prefix: "base_"
     locale: str = None
+    mem_limit: str = None  # optional docker memory limit, e.g. "12g"; swap is capped at the same value
 
     def use_minerva(self):
         if self.bridge_rpm_source == BridgeRpmSource.devbuilds:
             return self.use_minerva_rpm
-        return str(self.bridge_rpm_version_tableau_com) > "20243" and not self.user_as_tableau
+        version = str(self.bridge_rpm_version_tableau_com or "")[:5]
+        if not version.isdigit():
+            return False
+        return int(version) >= 20243 and not self.user_as_tableau
 
 @dataclass
 class BridgeRequest(BaseClass):

@@ -1,4 +1,5 @@
 #!/bin/bash
+# Modified by Encore Healthcare, 2026
 set -o errexit; set -o nounset
 
 echo "{\"$TOKEN_NAME\":\"$TOKEN_VALUE\"}" > tokenFile.json
@@ -13,7 +14,9 @@ if [ -n "${UNC_PATH_MAPPINGS:-}" ]; then
 fi
 
 /opt/tableau/tableau_bridge/bin/TabBridgeClientCmd setServiceConnection --service="$TC_SERVER_URL"
-/opt/tableau/tableau_bridge/bin/run-bridge.sh -e \
+# exec so run-bridge.sh replaces this shell. With docker --init, docker stop then ends the container at once;
+# run-bridge.sh has no TERM trap, so Bridge's own processes are still killed, not shut down cleanly.
+exec /opt/tableau/tableau_bridge/bin/run-bridge.sh -e \
    --client="${AGENT_NAME}" \
    --site="${SITE_NAME}" \
    --userEmail="${USER_EMAIL}" \

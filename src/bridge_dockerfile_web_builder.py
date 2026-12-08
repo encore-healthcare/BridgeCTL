@@ -1,3 +1,4 @@
+# Modified by Encore Healthcare, 2026
 import os
 from pathlib import Path
 
@@ -107,7 +108,7 @@ TOKEN_VALUE="..."
 set -o xtrace
 BRIDGE_AGENT_NAME="bridge-${TOKEN_NAME}"
 
-docker run -d --restart=on-failure:1 --name $BRIDGE_AGENT_NAME \\
+docker run -d --restart=unless-stopped --init --name $BRIDGE_AGENT_NAME \\
 --platform linux/x86_64 \\
 -e AGENT_NAME=$BRIDGE_AGENT_NAME \\
 -e TC_SERVER_URL=$TC_SERVER_URL \\

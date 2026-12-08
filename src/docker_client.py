@@ -1,3 +1,4 @@
+# Modified by Encore Healthcare, 2026
 import json
 import os
 import platform
@@ -33,6 +34,7 @@ class ContainerLabels:
     tableau_bridge_rpm_source = "tableau_bridge_rpm_source"
     linux_distro = "linux_distro"
     tableau_bridge_logs_path = "tableau_bridge_logs_path"
+    tableau_bridge_logs_dir_ready = "tableau_bridge_logs_dir_ready"
     user_as_tableau = "user_as_tableau"
 
 
@@ -466,11 +468,9 @@ class DockerClient:
         if include_hardware_stats:
             stats = container.stats(stream=False)
             if container.status == "running":
-                if not details.volume_mounts:
-                    ext_code, du_logs = container.exec_run(cmd="du -sh /", stderr=False)
-                    details.disk_usage = du_logs.decode("utf-8").split("\t")[0]
-                else:
-                    details.disk_usage = "N/A (mounted disk)"
+                # -x stays on the container's own filesystem, so bind mounts (logs, UNC paths) are not counted
+                ext_code, du_logs = container.exec_run(cmd="du -shx /", stderr=False)
+                details.disk_usage = du_logs.decode("utf-8").split("\t")[0]
                 details.started = container.attrs.get("State", {}).get("StartedAt", "")
                 started_time = StringUtils.parse_time_string(details.started)
                 details.started_ago = StringUtils.short_time_ago(started_time)
@@ -519,6 +519,7 @@ class DockerClient:
         volumes,
         dns_mappings,
         network_mode,
+        mem_limit=None,
     ):
         client = docker.from_env()
         container = client.containers.run(
@@ -527,7 +528,10 @@ class DockerClient:
             detach=True,
             name=container_name,
             volumes=volumes,
-            restart_policy={"Name": "on-failure", "MaximumRetryCount": 1},
+            restart_policy={"Name": "unless-stopped"},
+            init=True,
+            mem_limit=mem_limit,
+            memswap_limit=mem_limit,
             extra_hosts=dns_mappings,
             environment=env_vars,
             network_mode=network_mode,
